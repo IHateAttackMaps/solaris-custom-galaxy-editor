@@ -6,11 +6,14 @@ import storage from '../storage';
 import helper from '../helper';
 
 class SpiralMapGenerator implements MapGenerator {
-    generateLocations(playerCount: number, starsPerPlayer: number, seed?: string | null) {
+    generateLocations(
+        playerCount: number, starsPerPlayer: number, seed?: string | null, branchCount?: number, copies?: number, distanceFactor?: number,
+        angleDelta?: number, perlinScale?: number, perlinGravity?: number, perlinBrownianMotion?: number, minD?: number
+    ) {
         if (!seed) seed = (Math.random() * Number.MAX_SAFE_INTEGER).toFixed(0);
 
         const count = playerCount * starsPerPlayer;
-        let branchCount = 4;
+        if (!branchCount) branchCount = 4;
 
         // Hard code branches for small games.
         if (playerCount === 2) {
@@ -19,14 +22,14 @@ class SpiralMapGenerator implements MapGenerator {
             branchCount = 3;
         }
 
-        let locations = this.generateSpiral(count, branchCount);
+        let locations = this.generateSpiral(count, branchCount, copies, distanceFactor, angleDelta);
 
         // TODO: Temporarily removed this as it screws with player positioning.
         // This service should be responsible for plotting where player home stars are as
         // the current logic doesn't really work well when galaxies are stretched.
         //this.applyQuadraticStretch(locations);
 
-        this.applyNoise(locations, seed);
+        this.applyNoise(locations, seed, perlinScale, perlinGravity, perlinBrownianMotion);
         this.applyPadding(locations);
 
         locations = this.scaleUp(locations);
@@ -34,14 +37,14 @@ class SpiralMapGenerator implements MapGenerator {
         return locations;
     }
 
-    generateSpiral(locationCount: number, branchCount: number): Location[] {
+    generateSpiral(locationCount: number, branchCount: number, copies?: number, distanceFactor?: number, angleDelta?: number): Location[] {
         const locations: Location[] = [];
 
         let BRANCHES = branchCount;
-        let COPIES = 2;
+        let COPIES = copies ? copies : 2;
 
-        let DISTANCE_FACTOR = 0.15;
-        let ANGLE_DELTA = 1;
+        let DISTANCE_FACTOR = distanceFactor ? distanceFactor : 0.15;
+        let ANGLE_DELTA = angleDelta ? angleDelta : 1;
 
         let i = 0;
         let c_i = 0;
@@ -72,14 +75,14 @@ class SpiralMapGenerator implements MapGenerator {
     }
 
     applyQuadraticStretch(locations: Location[]): void {
-        let RADIUS = 3
+        let RADIUS = 3;
 
-        let X_BASE = 2
-        let X_EXP = 1.2
-        let X_EXP2 = 2
-        let Y_BASE = 2
-        let Y_EXP = 0.1
-        let Y_EXP2 = 2
+        let X_BASE = 2;
+        let X_EXP = 1.2;
+        let X_EXP2 = 2;
+        let Y_BASE = 2;
+        let Y_EXP = 0.1;
+        let Y_EXP2 = 2;
 
         for (let i = 0; i < locations.length; i++) {
             let location = locations[i]
@@ -98,16 +101,16 @@ class SpiralMapGenerator implements MapGenerator {
         }
     }
 
-    applyNoise(locations: Location[], seed: string): void {
+    applyNoise(locations: Location[], seed: string, perlinScale?: number, perlinGravity?: number, perlinBrownianMotion?: number): void {
         const random = RNG.create(seed);
         let simplex = createNoise2D(random.random);
 
         let DELTA_DISTANCE = 0.01;
         let DISTANCE_CHECKING_DIRECTIONS = 1;
         let ITERATION_COUNT = 10;
-        let PERLIN_SCALE = 1;
-        let PERLIN_GRAVITY = 0.01;
-        let PERLIN_BROWNIAN_MOTION = 0.05;
+        let PERLIN_SCALE = perlinScale ? perlinScale : 1;
+        let PERLIN_GRAVITY = perlinGravity ? perlinGravity : 0.01;
+        let PERLIN_BROWNIAN_MOTION = perlinBrownianMotion ? perlinBrownianMotion : 0.05;
 
         // perlin modifications
         for (let i = 0; i < ITERATION_COUNT; i++) {
@@ -139,11 +142,11 @@ class SpiralMapGenerator implements MapGenerator {
         }
     }
 
-    applyPadding(locations: Location[]): void {
-        let MIN_D = 0.2,
-            REPOS = 0.01,
-            MAX_REPOS = 0.1,
-            ITER = 5;
+    applyPadding(locations: Location[], minD?: number): void {
+        let MIN_D = minD ? minD : 0.2;
+        let REPOS = 0.01;
+        let MAX_REPOS = 0.1;
+        let ITER = 5;
 
         while (ITER--) {
             for (let i1 = 0; i1 < locations.length; i1++) {

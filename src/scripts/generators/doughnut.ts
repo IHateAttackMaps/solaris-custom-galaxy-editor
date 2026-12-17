@@ -3,10 +3,10 @@ import type { MapGenerator } from "../types/Generator";
 import type { Location } from "../types/Location";
 
 class DoughnutMapGenerator implements MapGenerator {
-    generateLocations(playerCount: number, starsPerPlayer: number) {
+    generateLocations(playerCount: number, starsPerPlayer: number, starDensity?: number) {
         const starCount = playerCount * starsPerPlayer;
         // The starDensity constant can really be a setting, once it is turned into an intuitive variable...
-        const starDensity = 1.3 * 10 ** -4;
+        if (!starDensity) starDensity = 1.3 * 10 ** -4;
         const maxRadius = ((4 * starCount) / (3 * Math.PI * starDensity)) ** 0.5;
         const locations: Location[] = [];
 

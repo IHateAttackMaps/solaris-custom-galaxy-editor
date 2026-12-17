@@ -3,11 +3,11 @@ import type { MapGenerator } from "../types/Generator";
 import type { Location } from "../types/Location";
 
 class CircularMapGenerator implements MapGenerator {
-    generateLocations(playerCount: number, starsPerPlayer: number) {
+    generateLocations(playerCount: number, starsPerPlayer: number, starDensity?: number, offset?: number) {
         const starCount = playerCount * starsPerPlayer;
         // These two values should probably be ingame constants but they can for now just be plugged in here
-        const starDensity = 1.3 * 10 ** -4;
-        const offset = 0.5;
+        if (!starDensity) starDensity = 1.3 * 10 ** -4;
+        if (!offset) offset = 0.5;
         // There are a few options to tweak the offset:
         // 0.5- --> now the outerranges will contain more stars than the inner ones || 0.5 --> roughly the entire map has the same star density
         // 0.5-1 --> now the inner ranges will get more stars than the outer || 1 --> now at each distance from the center there will be roughly the same amount of stars

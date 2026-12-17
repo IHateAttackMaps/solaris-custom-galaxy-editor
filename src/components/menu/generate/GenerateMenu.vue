@@ -1,14 +1,20 @@
 <template>
     <div class="menu-page">
-        <menu-title :title="'Generate'" />
-
+        <menu-title :title="'Generate'">
+            <button class="btn btn-sm btn-outline-warning me-1 title-btn" :class="{ active: advanced }"
+                @click="toggleAdvanced()">
+                <i class="fas fa-toggle-off" v-if="!advanced"></i>
+                <i class="fas fa-toggle-on" v-if="advanced"></i>
+                {{ advanced ? 'Advanced' : 'Regular' }}
+            </button>
+        </menu-title>
         <form id="starDetailForm" @submit.prevent="generateGalaxy()">
             <div class="row pt-2 pb-2 bg-dark-custom">
                 <div class="col col-flex align-center">
                     Generator
                 </div>
                 <div class="col">
-                    <select class="form-control form-control-sm" v-model="generator">
+                    <select class="form-control form-control-sm" v-model="generator" @change="onGeneratorChanged()">
                         <option v-for="generatorType in generatorTypes" :value="generatorType">
                             {{ generatorType.name }}
                         </option>
@@ -87,6 +93,21 @@
                         min="1" step="1" required="true" v-model="initialHyperspaceRange">
                 </div>
             </div>
+
+            <div v-if="advanced === true">
+                <div class="row pt-2 pb-2 mt-1 bg-dark-custom" v-for="param in advancedParameters">
+                    <div class="col col-flex align-center text-warning">
+                        {{ param.name }}
+                    </div>
+                    <div class="col">
+                        <input :id="param.id" class="form-control hidden-number large-input" type="number"
+                            :min="param.min == undefined ? undefined : param.min"
+                            :max="param.max == undefined ? undefined : param.max"
+                            :step="param.step == undefined ? 'any' : param.step" required="true" v-model="param.value">
+                    </div>
+                </div>
+            </div>
+
             <div class="row pt-1 pb-1">
                 <div class="col col-flex">
                     <button type="submit" class="btn btn-sm btn-outline-success btn-wide"><i class="fas fa-gears"></i>
@@ -101,7 +122,7 @@
 import storage from '@/scripts/storage';
 import MenuTitle from '../MenuTitle.vue';
 import helper from '@/scripts/helper';
-import { GeneratorTypes, type GeneratorOutput, type GeneratorType, type PlayerDistribution } from '@/scripts/types/Generator';
+import { GeneratorTypes, AdvancedGeneratorParameterMap, type AdvancedGeneratorParameter, type GeneratorOutput, type GeneratorType, type PlayerDistribution } from '@/scripts/types/Generator';
 import type { Star } from '@/scripts/types/Star';
 import { useGalaxyStore } from '@/stores/galaxy';
 import type { Player } from '@/scripts/types/Player';
@@ -114,7 +135,7 @@ import circularBalancedGenerator from '@/scripts/generators/circularBalanced';
 import doughnutGenerator from '@/scripts/generators/doughnut';
 import irregularGenerator from '@/scripts/generators/irregular';
 import spiralGenerator from '@/scripts/generators/spiral';
-import irregularNLimit from '@/scripts/generators/irregularNLimit';
+import irregularNLimitGenerator from '@/scripts/generators/irregularNLimit';
 
 export default {
     components: {
@@ -130,12 +151,27 @@ export default {
             startingStars: storage.getSettings().generation.defaultStartingStars,
             seed: null as string | null,
             playerDistribution: storage.getSettings().generation.defaultPlayerDistribution,
-            initialHyperspaceRange: storage.getSettings().generation.defaultHyperspaceRange
+            initialHyperspaceRange: storage.getSettings().generation.defaultHyperspaceRange,
+            advanced: false,
+            advancedParameters: [] as AdvancedGeneratorParameter[]
         }
     },
     methods: {
         onGeneratorChanged() {
+            if (this.advanced) {
+                this.advancedParameters = AdvancedGeneratorParameterMap.has(this.generator.id) ? JSON.parse(JSON.stringify(AdvancedGeneratorParameterMap.get(this.generator.id)!)) : [];
+            } else {
+                this.advancedParameters = [];
+            }
+        },
+        toggleAdvanced() {
+            this.advanced = !this.advanced;
 
+            if (this.advanced) {
+                this.advancedParameters = AdvancedGeneratorParameterMap.has(this.generator.id) ? JSON.parse(JSON.stringify(AdvancedGeneratorParameterMap.get(this.generator.id)!)) : [];
+            } else {
+                this.advancedParameters = [];
+            }
         },
         checkStartingStarsValidity() {
             let isValid = true;
@@ -166,22 +202,36 @@ export default {
 
             switch (this.generator.id) {
                 case 'circular':
-                    output = circularGenerator.generateLocations(this.playerCount, this.starsPerPlayer);
+                    output = circularGenerator.generateLocations(
+                        this.playerCount, this.starsPerPlayer, (this.advancedParameters[0]?.value as number), (this.advancedParameters[1]?.value as number)
+                    );
                     break;
                 case 'circularBalanced':
-                    output = circularBalancedGenerator.generateLocations(this.playerCount, this.starsPerPlayer, this.seed, this.startingStars, this.initialHyperspaceRange);
+                    output = circularBalancedGenerator.generateLocations(this.playerCount, this.starsPerPlayer, this.startingStars, this.initialHyperspaceRange, this.seed);
                     break;
                 case 'doughnut':
-                    output = doughnutGenerator.generateLocations(this.playerCount, this.starsPerPlayer);
+                    output = doughnutGenerator.generateLocations(this.playerCount, this.starsPerPlayer, (this.advancedParameters[0]?.value as number));
                     break;
                 case 'irregular':
-                    output = irregularGenerator.generateLocations(this.playerCount, this.starsPerPlayer, this.seed, this.startingStars, this.initialHyperspaceRange);
+                    output = irregularGenerator.generateLocations(
+                        this.playerCount, this.starsPerPlayer, this.startingStars, this.initialHyperspaceRange, this.seed, 
+                        (this.advancedParameters[0]?.value as number), (this.advancedParameters[1]?.value as number), (this.advancedParameters[2]?.value as number)
+                    );
                     break;
                 case 'spiral':
-                    output = spiralGenerator.generateLocations(this.playerCount, this.starsPerPlayer, this.seed);
+                    console.log(this.advancedParameters.map(p => p.value));
+                    output = spiralGenerator.generateLocations(
+                        this.playerCount, this.starsPerPlayer, this.seed, (this.advancedParameters[0]?.value as number), (this.advancedParameters[1]?.value as number), 
+                        (this.advancedParameters[2]?.value as number), (this.advancedParameters[3]?.value as number), (this.advancedParameters[4]?.value as number), 
+                        (this.advancedParameters[5]?.value as number), (this.advancedParameters[6]?.value as number), (this.advancedParameters[7]?.value as number)
+                    );
                     break;
                 case 'irregularNLimit':
-                    output = irregularNLimit.generateLocations(this.playerCount, this.starsPerPlayer, this.seed, this.startingStars, this.initialHyperspaceRange);
+                    output = irregularNLimitGenerator.generateLocations(
+                        this.playerCount, this.starsPerPlayer, this.startingStars, this.initialHyperspaceRange, this.seed, (this.advancedParameters[0]?.value as number), 
+                        (this.advancedParameters[1]?.value as number), (this.advancedParameters[2]?.value as number), (this.advancedParameters[4]?.value as number), 
+                        (this.advancedParameters[5]?.value as number), (this.advancedParameters[6]?.value as number)
+                    );
                     break;
                 default:
                     throw new Error(`Invalid generator id!`);

@@ -214,8 +214,7 @@ class IrregularMapGenerator implements MapGenerator {
 
     //removes locations outside the metaball composed of home locations
     //locations have a chance of beeing removed based on the distance from the metaball
-    _pruneLocationsOutsideMetaball(locations: Location[], homeLocations: Location[], homeStarRadius: number, rand: SeededRandomGen) {
-        const METABALL_FALLOFF = 8.0; //higher values reduces the spread of the metaball
+    _pruneLocationsOutsideMetaball(locations: Location[], homeLocations: Location[], homeStarRadius: number, rand: SeededRandomGen, metaballFalloff: number) {
         // probably better not to remove items while iterating, so add to this array instead
         let toRemove: Location[] = [];
         for (let location of locations) {
@@ -223,7 +222,7 @@ class IrregularMapGenerator implements MapGenerator {
             for (let homeLocation of homeLocations) {
                 let distance = helper.getDistanceBetweenLocations(homeLocation, location);
                 distance = homeStarRadius / distance;
-                metaballFieldIntensity += Math.pow(distance, METABALL_FALLOFF);
+                metaballFieldIntensity += Math.pow(distance, metaballFalloff);
             }
             let chanceToRemove = 1.0 - metaballFieldIntensity;
             if (rand.random() < chanceToRemove) {
@@ -236,19 +235,16 @@ class IrregularMapGenerator implements MapGenerator {
 
     }
 
-    generateLocations(playerCount: number, starsPerPlayer: number, seed: string | null | undefined, startingStars?: number, initialHyperspaceRange?: number): Location[] {
-        if (!startingStars) throw new Error(`Starting star count must be provided for the Irregular generator!`);
-        if (!initialHyperspaceRange) throw new Error(`Minimum hyperspace range must be provided for the Irregular generator!`);
+    generateLocations(playerCount: number, starsPerPlayer: number, startingStars: number, initialHyperspaceRange: number, seed?: string | null, spread?: number, noiseBaseSpread?: number, metaballFalloff?: number): Location[] {
         if (!seed) seed = (Math.random() * Number.MAX_SAFE_INTEGER).toFixed(0);
 
         const rand = new SeededRandomGen(seed);
 
         const starCount = playerCount * starsPerPlayer;
-        const SPREAD = 2.5;
+        let SPREAD = spread ? spread : 2.5;
         const SIMPLEX_NOISE = createNoise2D(rand.random);
-        const NOISE_BASE_SPREAD = 32.0;
-        //const NOISE_SPREAD = NOISE_BASE_SPREAD * Math.sqrt(starCount*1.3);// try to make the noise spread with the size of the galaxy. this makes the void gaps also proportional to galaxy size. 
-        //const NOISE_SPREAD = 512; //optionally could keep the voids constant in size, no matter the galaxy size
+        let NOISE_BASE_SPREAD = noiseBaseSpread ? noiseBaseSpread : 32.0;
+
         const TAU = 2.0 * Math.PI;
         const STARS_PER_PLAYER = starCount / playerCount;
         const INITIAL_HYPER_RANGE = initialHyperspaceRange;
@@ -280,7 +276,7 @@ class IrregularMapGenerator implements MapGenerator {
 
         locations = locations.concat(baseLocations, supplementaryLocations);
 
-        this._pruneLocationsOutsideMetaball(locations, homeLocations, PIVOT_DISTANCE, rand);
+        this._pruneLocationsOutsideMetaball(locations, homeLocations, PIVOT_DISTANCE, rand, metaballFalloff ? metaballFalloff : 8.0);
         this._randomlyDislocateLocations(locations, STAR_DISLOCATION_THRESHOLD, rand);
         this._pruneLocationsWithNoise(locations, (starCount - playerCount), SIMPLEX_NOISE, NOISE_SPREAD);
 
